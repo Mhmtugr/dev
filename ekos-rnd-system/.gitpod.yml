@@ -1,21 +1,85 @@
 image: gitpod/workspace-full
 
 tasks:
-  - init: npm install
-    command: npm run dev
+  # Task 1: Setup environment variables and install dependencies
+  - init: |
+      echo "🚀 EKOS R&D System - Gitpod Setup Started"
+      
+      # Copy root .env file
+      if [ ! -f .env.local ]; then
+        cp .env.example .env.local
+        echo "✅ Root .env.local created"
+      fi
+      
+      # Copy backend .env file
+      if [ ! -f apps/backend/.env.local ]; then
+        cp apps/backend/.env.example apps/backend/.env.local
+        # Use Gitpod-compatible PostgreSQL connection
+        sed -i 's/localhost/postgres/g' apps/backend/.env.local
+        echo "✅ Backend .env.local created"
+      fi
+      
+      # Update frontend env
+      if [ ! -f apps/frontend/.env.local ]; then
+        cat > apps/frontend/.env.local << 'EOF'
+NEXT_PUBLIC_API_URL=http://localhost:3000
+NEXT_PUBLIC_WS_URL=ws://localhost:3000
+EOF
+        echo "✅ Frontend .env.local created"
+      fi
+      
+      # Install all dependencies (workspace)
+      npm install
+      echo "✅ Dependencies installed"
+      
+      # Setup database
+      cd apps/backend
+      npx prisma generate
+      npx prisma migrate dev --name init --skip-generate
+      npx prisma db seed
+      cd ../..
+      echo "✅ Database setup complete"
+      
+      echo "✨ Setup completed successfully!"
+    
+  # Task 2: Start backend and frontend
+  - command: |
+      echo "🎯 Starting EKOS R&D System..."
+      npm run dev
+    name: Dev Server
 
 ports:
   - port: 3001
     onOpen: open-preview
+    visibility: public
+    description: "Frontend (Next.js)"
+  
   - port: 3000
-    onOpen: ignore
+    onOpen: open-browser
+    visibility: public
+    description: "Backend API (NestJS)"
+  
   - port: 5432
     visibility: private
+    description: "PostgreSQL"
+  
   - port: 6379
     visibility: private
+    description: "Redis"
 
 vscode:
   extensions:
     - esbenp.prettier-vscode
     - dbaeumer.vscode-eslint
     - ms-vscode.vscode-typescript-tslint-plugin
+    - ms-vscode.vscode-typescript-next
+    - bradlc.vscode-tailwindcss
+    - prisma.prisma
+
+github:
+  prebuilds:
+    master: true
+    branches: true
+    pullRequests: true
+    addBadge: true
+    addComment: false
