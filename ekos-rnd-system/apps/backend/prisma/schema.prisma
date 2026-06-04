@@ -1,0 +1,226 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============== MULTI-TENANCY ==============
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users           User[]
+  projects        Project[]
+  projectPhases   ProjectPhase[]
+  technicalTests  TechnicalTest[]
+  auditLogs       AuditLog[]
+  userSessions    UserSession[]
+
+  @@map("tenants")
+}
+
+// ============== USER & AUTHENTICATION ==============
+enum UserRole {
+  ADMIN
+  PM
+  ENGINEER
+  VIEWER
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String
+  password  String   // bcrypt hashed
+  fullName  String
+  role      UserRole @default(VIEWER)
+  tenantId  String
+  isActive  Boolean  @default(true)
+  failedLoginAttempts Int @default(0)
+  lockoutUntil DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  projects    Project[]    @relation("projectManager")
+  phases      ProjectPhase[] @relation("phaseResponsible")
+  auditLogs   AuditLog[]
+  sessions    UserSession[]
+
+  @@unique([email, tenantId])
+  @@index([tenantId])
+  @@index([role])
+  @@map("users")
+}
+
+model UserSession {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  tenantId  String
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tenantId])
+  @@index([expiresAt])
+  @@map("user_sessions")
+}
+
+// ============== PROJECT MANAGEMENT ==============
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum ProjectPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model Project {
+  id           String            @id @default(cuid())
+  projectNo    String            // e.g., P-2022-01
+  name         String
+  description  String?
+  type         String?           // Type of project (e.g., "31.5 kA Vakum Tüplü")
+  requester    String?           // Who requested the project
+  pmId         String            // Project Manager
+  tenantId     String
+  startDate    DateTime
+  deadline     DateTime
+  status       ProjectStatus     @default(PLANNING)
+  priority     ProjectPriority   @default(MEDIUM)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  pm        User             @relation("projectManager", fields: [pmId], references: [id])
+  phases    ProjectPhase[]   @relation("projectPhases")
+  tests     TechnicalTest[]  @relation("projectTests")
+  auditLogs AuditLog[]       @relation("projectAudits")
+
+  @@unique([projectNo, tenantId])
+  @@index([pmId])
+  @@index([tenantId])
+  @@index([status])
+  @@index([startDate])
+  @@map("projects")
+}
+
+enum PhaseStatus {
+  PLANNED
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+  CANCELLED
+}
+
+model ProjectPhase {
+  id              String      @id @default(cuid())
+  projectId       String
+  phaseName       String
+  responsibleId   String
+  tenantId        String
+  startDate       DateTime
+  endDate         DateTime
+  completionPct   Int         @default(0)  // 0-100
+  status          PhaseStatus @default(PLANNED)
+  notes           String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  project     Project  @relation("projectPhases", fields: [projectId], references: [id], onDelete: Cascade)
+  responsible User     @relation("phaseResponsible", fields: [responsibleId], references: [id])
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  auditLogs   AuditLog[] @relation("phaseAudits")
+
+  @@index([projectId])
+  @@index([responsibleId])
+  @@index([tenantId])
+  @@index([status])
+  @@map("project_phases")
+}
+
+// ============== TECHNICAL TESTS ==============
+enum TestResult {
+  SUCCESS
+  FAIL
+  WAIT
+}
+
+model TechnicalTest {
+  id          String     @id @default(cuid())
+  projectId   String
+  testName    String     // e.g., "IEC 62271-1 Dielektrik Tip Testleri"
+  laboratory  String?    // Where the test is conducted
+  tenantId    String
+  testDate    DateTime
+  result      TestResult @default(WAIT)
+  notes       String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  project     Project  @relation("projectTests", fields: [projectId], references: [id], onDelete: Cascade)
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  auditLogs   AuditLog[] @relation("testAudits")
+
+  @@index([projectId])
+  @@index([tenantId])
+  @@index([result])
+  @@index([testDate])
+  @@map("technical_tests")
+}
+
+// ============== AUDIT LOG ==============
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+model AuditLog {
+  id          String       @id @default(cuid())
+  userId      String
+  action      AuditAction
+  tableName   String       // e.g., "Project", "ProjectPhase"
+  recordId    String       // ID of the affected record
+  oldValue    Json?        // JSONB of previous state
+  newValue    Json?        // JSONB of new state
+  tenantId    String
+  createdAt   DateTime     @default(now())
+
+  user         User         @relation(fields: [userId], references: [id])
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project      Project?     @relation("projectAudits", fields: [projectId], references: [id], onDelete: SetNull)
+  projectId    String?
+  phase        ProjectPhase? @relation("phaseAudits", fields: [phaseId], references: [id], onDelete: SetNull)
+  phaseId      String?
+  test         TechnicalTest? @relation("testAudits", fields: [testId], references: [id], onDelete: SetNull)
+  testId       String?
+
+  @@index([userId])
+  @@index([tableName])
+  @@index([tenantId])
+  @@index([createdAt])
+  @@index([action])
+  @@map("audit_logs")
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@ekos-rnd-system/shared",
+  "version": "1.0.0",
+  "description": "Shared types and constants for EKOS R&D System",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  }
+}

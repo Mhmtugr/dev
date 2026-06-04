@@ -1,0 +1,17 @@
+{
+  "name": "EKOS R&D System",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:0-18",
+  "workspaceFolder": "/workspace",
+  "postCreateCommand": "npm install",
+  "forwardPorts": [3000, 3001],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "esbenp.prettier-vscode",
+        "dbaeumer.vscode-eslint",
+        "ms-vscode.vscode-typescript-tslint-plugin"
+      ]
+    }
+  },
+  "remoteUser": "vscode"
+}

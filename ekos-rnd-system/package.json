@@ -1,0 +1,22 @@
+{
+  "name": "ekos-rnd-system",
+  "version": "1.0.0",
+  "description": "Enterprise R&D Project, Phase & Technical Testing Management System",
+  "workspaces": [
+    "apps/backend",
+    "apps/frontend",
+    "packages/shared"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  },
+  "author": "EKOS ELEKTRİK",
+  "license": "MIT"
+}
